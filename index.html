@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Числовая игра</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { height:100%; background:#f0ede8; color:#1a1a1a; font-family:'Space Mono',monospace; overflow:hidden; }
+
+.screen { display:none; }
+.screen.active { display:flex; }
+
+/* ── HOME / CREATED ── */
+#screenHome, #screenCreated {
+  height:100%; flex-direction:column; align-items:center; justify-content:center;
+  gap:18px; padding:24px 20px;
+}
+.title { font-size:.6rem; letter-spacing:.35em; color:#999; text-transform:uppercase; text-align:center; }
+.big-title { font-size:clamp(1.3rem,5vw,1.9rem); font-weight:700; color:#1a1a1a; text-align:center; line-height:1.2; }
+.sub { font-size:.58rem; letter-spacing:.12em; color:#aaa; text-transform:uppercase; text-align:center; line-height:1.7; }
+
+input[type=text] {
+  font-family:'Space Mono',monospace; font-size:clamp(1rem,4vw,1.3rem); font-weight:700;
+  letter-spacing:.2em; text-align:center; text-transform:uppercase;
+  background:#fff; border:1px solid #ddd; border-radius:8px; color:#1a1a1a;
+  padding:11px 20px; width:100%; max-width:280px; outline:none; transition:border-color .2s;
+}
+input[type=text]:focus { border-color:#999; }
+input[type=text].error { border-color:#c0392b; }
+.error-msg { font-size:.58rem; color:#c0392b; letter-spacing:.1em; text-transform:uppercase; min-height:1em; text-align:center; }
+
+.btn {
+  font-family:'Space Mono',monospace; font-size:.72rem; font-weight:700; letter-spacing:.14em;
+  text-transform:uppercase; padding:11px 28px; background:#1a1a1a; color:#fff; border:none;
+  border-radius:6px; cursor:pointer; transition:opacity .15s,transform .1s; white-space:nowrap;
+}
+.btn:hover { opacity:.82; } .btn:active { transform:scale(.96); }
+.btn:disabled { opacity:.2; cursor:not-allowed; pointer-events:none; }
+.btn-ghost { background:transparent; color:#aaa; border:1px solid #ddd; font-size:.62rem; padding:9px 18px; }
+.btn-ghost:hover { color:#1a1a1a; opacity:1; border-color:#999; }
+.btn-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; }
+
+.code-box { background:#fff; border:1px solid #ddd; border-radius:10px; padding:16px 24px; text-align:center; width:100%; max-width:300px; }
+.code-label { font-size:.52rem; letter-spacing:.3em; color:#aaa; text-transform:uppercase; margin-bottom:8px; }
+.code-value { font-size:clamp(1.6rem,6vw,2.2rem); font-weight:700; letter-spacing:.3em; color:#1a1a1a; cursor:pointer; transition:color .2s; user-select:all; }
+.code-value:hover { color:#555; }
+.code-hint { font-size:.5rem; color:#ccc; letter-spacing:.1em; margin-top:5px; }
+.divider { width:100%; max-width:280px; display:flex; align-items:center; gap:10px; color:#ccc; font-size:.52rem; letter-spacing:.2em; }
+.divider::before,.divider::after { content:''; flex:1; height:1px; background:#ddd; }
+
+/* ══════════════════════════════
+   GAME SCREEN
+══════════════════════════════ */
+#screenGame {
+  height:100%; flex-direction:column; align-items:center;
+  padding:6px 10px 6px; gap:0; overflow:hidden;
+}
+
+/* ── Stats bar ── */
+.g-statsbar { display:flex; align-items:center; gap:6px; width:100%; flex-shrink:0; padding-bottom:5px; }
+.g-stat { display:flex; flex-direction:column; align-items:center; background:#fff; border:1px solid #e0ddd8; border-radius:5px; padding:3px 8px; min-width:44px; }
+.g-stat .v { font-size:.85rem; font-weight:700; color:#1a1a1a; line-height:1; }
+.g-stat .l { font-size:.4rem; letter-spacing:.18em; color:#bbb; text-transform:uppercase; margin-top:2px; }
+.g-stat.score .v { color:#b07d10; }
+.g-prog { flex:1; display:flex; flex-direction:column; gap:3px; }
+.g-prog-bar { height:3px; background:#e0ddd8; border-radius:2px; overflow:hidden; }
+.g-prog-fill { height:100%; background:#1a1a1a; border-radius:2px; width:0%; transition:width .4s ease; }
+.g-prog-txt { font-size:.4rem; color:#bbb; text-align:right; }
+.g-helpbtn { font-family:'Space Mono',monospace; font-size:.75rem; font-weight:700; background:transparent; color:#bbb; border:1px solid #ddd; border-radius:5px; width:28px; height:28px; cursor:pointer; flex-shrink:0; }
+.g-helpbtn:hover { color:#1a1a1a; border-color:#999; }
+
+/* ── Number row ── */
+.g-numrow { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; flex-shrink:0; padding-bottom:5px; }
+.g-numbox { width:54px; height:54px; background:#fff; border:1px solid #e0ddd8; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.g-numbox span { font-size:1.9rem; font-weight:700; color:#1a1a1a; line-height:1; }
+.g-numbox span.pop { animation:pop .3s cubic-bezier(.22,1,.36,1) both; }
+.g-numbox span.ph { color:#ddd; font-size:1.2rem; }
+@keyframes pop { from{transform:scale(.4);opacity:0} to{transform:scale(1);opacity:1} }
+
+.g-gamecode {
+  font-size:.52rem; font-weight:700; letter-spacing:.2em; color:#ccc;
+  text-transform:uppercase; cursor:pointer; user-select:all;
+  transition:color .15s; line-height:1.2; text-align:center; flex-shrink:0;
+}
+.g-gamecode:hover { color:#999; }
+.g-gamecode .gc-label { font-size:.38rem; letter-spacing:.15em; color:#ddd; display:block; margin-bottom:1px; font-weight:400; }
+
+.g-nextbtn {
+  font-family:'Space Mono',monospace; font-size:.65rem; font-weight:700; letter-spacing:.1em;
+  text-transform:uppercase; padding:10px 20px; background:#1a1a1a; color:#fff; border:none;
+  border-radius:6px; cursor:pointer; transition:opacity .15s,transform .1s; white-space:nowrap;
+}
+.g-nextbtn:hover { opacity:.82; } .g-nextbtn:active { transform:scale(.96); }
+.g-nextbtn:disabled { opacity:.2; cursor:not-allowed; pointer-events:none; }
+.g-newbtn {
+  font-family:'Space Mono',monospace; font-size:.58rem; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; padding:10px 16px; background:transparent; color:#aaa;
+  border:1px solid #ddd; border-radius:6px; cursor:pointer; transition:color .15s,border-color .15s; white-space:nowrap;
+}
+.g-newbtn:hover { color:#1a1a1a; border-color:#999; }
+
+/* ── Hint ── */
+.g-hint { font-size:.52rem; letter-spacing:.12em; color:#aaa; text-align:center; flex-shrink:0; padding-bottom:5px; min-height:.85rem; width:100%; }
+
+/* ── 5×5 GRID ── */
+.g-grid-wrap { flex:1; width:100%; min-height:0; display:flex; align-items:center; justify-content:center; }
+.g-grid {
+  display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr);
+  gap:4px; width:100%; aspect-ratio:1; max-width:min(100%, calc(100vh - 200px));
+}
+.cell {
+  background:#fff; border:1px solid #e0ddd8; border-radius:5px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:clamp(1.2rem,5.5vw,1.8rem); font-weight:700; color:#1a1a1a;
+  cursor:pointer; transition:background .12s,transform .08s;
+  user-select:none; aspect-ratio:1;
+}
+.cell:active { transform:scale(.91); }
+.cell.filled { color:#555; background:#f8f5f0; border-color:#e8e4de; cursor:default; }
+.cell.scored { background:#eef4ff; border-color:#b8d0f8; color:#2255cc; }
+
+/* ── Score log ── */
+.g-score-log {
+  width:100%; flex-shrink:0; max-height:54px; overflow-y:auto;
+  display:flex; flex-direction:column-reverse; gap:2px; padding-top:4px;
+}
+.g-score-log::-webkit-scrollbar { width:3px; }
+.g-score-log::-webkit-scrollbar-thumb { background:#ddd; border-radius:2px; }
+.score-log-entry {
+  display:flex; justify-content:space-between; align-items:center;
+  background:#fff; border:1px solid #e8e4de; border-radius:4px;
+  padding:3px 8px; animation:chipIn .2s ease both; flex-shrink:0;
+}
+.score-log-entry .sle-label { font-size:.48rem; color:#888; letter-spacing:.06em; }
+.score-log-entry .sle-pts { font-size:.52rem; font-weight:700; color:#b07d10; }
+@keyframes chipIn { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* ── Score popup ── */
+.score-pop { position:fixed; pointer-events:none; z-index:200; font-size:.8rem; font-weight:700; color:#b07d10; animation:scoreFly .9s ease forwards; }
+@keyframes scoreFly { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-36px) scale(1.3)} }
+
+/* ── Rules overlay ── */
+.overlay { position:fixed; inset:0; background:rgba(240,237,232,.97); z-index:500; display:none; flex-direction:column; overflow-y:auto; padding:16px; }
+.overlay.show { display:flex; }
+.overlay-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-shrink:0; }
+.overlay-title { font-size:.68rem; letter-spacing:.3em; color:#1a1a1a; text-transform:uppercase; }
+.overlay-close { font-family:'Space Mono',monospace; font-size:.6rem; font-weight:700; background:transparent; color:#aaa; border:1px solid #ddd; border-radius:4px; padding:6px 12px; cursor:pointer; letter-spacing:.1em; }
+.overlay-close:hover { color:#1a1a1a; border-color:#999; }
+.rules-table { width:100%; border-collapse:collapse; font-size:.56rem; }
+.rules-table th { color:#aaa; letter-spacing:.15em; text-transform:uppercase; font-weight:700; padding:4px 5px; border-bottom:1px solid #e0ddd8; text-align:left; }
+.rules-table th:not(:first-child) { text-align:center; }
+.rules-table td { padding:5px 5px; border-bottom:1px solid #f0ede8; color:#555; vertical-align:top; line-height:1.4; }
+.rules-table td:not(:first-child) { text-align:center; color:#b07d10; font-weight:700; }
+.rules-table tr:last-child td { border-bottom:none; }
+.rules-note { font-size:.5rem; color:#aaa; letter-spacing:.08em; margin-top:12px; line-height:1.7; }
+
+/* Toast */
+.toast { position:fixed; bottom:14px; left:50%; transform:translateX(-50%) translateY(0); background:#1a1a1a; color:#fff; font-size:.62rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; padding:8px 16px; border-radius:20px; white-space:nowrap; z-index:999; opacity:0; pointer-events:none; transition:opacity .2s,transform .2s; }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(-4px); }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen active" id="screenHome">
+  <div class="title">Числовая игра · 1—13</div>
+  <div class="big-title">Создать или<br>войти в игру</div>
+  <button class="btn" onclick="createGame()">Создать игру</button>
+  <div class="divider">или</div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%">
+    <input type="text" id="joinCodeInput" placeholder="КОД ИГРЫ" maxlength="8"
+      oninput="this.value=this.value.toUpperCase()"
+      onkeydown="if(event.key==='Enter')joinGame()">
+    <div class="error-msg" id="joinError"></div>
+    <button class="btn" onclick="joinGame()">Войти в игру</button>
+  </div>
+  <button class="btn-ghost btn" onclick="showRules()">Правила и очки</button>
+</div>
+
+<!-- CREATED -->
+<div class="screen" id="screenCreated">
+  <div class="title">Игра создана</div>
+  <div class="code-box">
+    <div class="code-label">Код игры — поделитесь с игроками</div>
+    <div class="code-value" id="displayCode" onclick="copyCode()">——</div>
+    <div class="code-hint">нажмите чтобы скопировать</div>
+  </div>
+  <div class="sub">Все с этим кодом играют<br>с одной последовательностью</div>
+  <div class="btn-row">
+    <button class="btn" onclick="startAsHost()">Начать игру</button>
+    <button class="btn btn-ghost" onclick="showScreen('screenHome')">Назад</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="screenGame">
+
+  <!-- stats -->
+  <div class="g-statsbar">
+    <div class="g-stat"><div class="v" id="sShown">0</div><div class="l">Ход</div></div>
+    <div class="g-stat"><div class="v" id="sLeft">25</div><div class="l">Осталось</div></div>
+    <div class="g-stat score"><div class="v" id="sScore">0</div><div class="l">Очки</div></div>
+    <div class="g-prog">
+      <div class="g-prog-bar"><div class="g-prog-fill" id="pFill"></div></div>
+      <div class="g-prog-txt" id="pTxt">0 / 25</div>
+    </div>
+    <button class="g-helpbtn" onclick="showRules()">?</button>
+  </div>
+
+  <!-- number + button -->
+  <div class="g-numrow">
+    <div class="g-numbox"><span class="ph" id="curNum">—</span></div>
+    <button class="g-nextbtn" id="nextBtn" onclick="nextNumber()">▶ Начать</button>
+    <div class="g-gamecode" id="gameCodeDisplay" onclick="copyCode()"></div>
+    <button class="g-newbtn" id="newBtn" style="display:none" onclick="goHome()">↩ Заново</button>
+  </div>
+
+  <!-- hint -->
+  <div class="g-hint" id="gridHint">Нажмите ▶ для первого числа</div>
+
+  <!-- 5×5 grid -->
+  <div class="g-grid-wrap">
+    <div class="g-grid" id="grid"></div>
+  </div>
+
+  <!-- score log -->
+  <div class="g-score-log" id="scoreLog"></div>
+
+</div>
+
+<!-- RULES -->
+<div class="overlay" id="overlay">
+  <div class="overlay-header">
+    <div class="overlay-title">Правила · Подсчёт очков</div>
+    <button class="overlay-close" onclick="hideRules()">✕ Закрыть</button>
+  </div>
+  <table class="rules-table">
+    <thead>
+      <tr><th>Комбинация в линии</th><th>Ряд / столбец</th><th>Диагональ</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Пара (2 одинаковых)</td><td>10</td><td>20</td></tr>
+      <tr><td>Две пары</td><td>20</td><td>30</td></tr>
+      <tr><td>Тройка (3 одинаковых)</td><td>40</td><td>50</td></tr>
+      <tr><td>Фулл-хаус (3+2 одинаковых)</td><td>80</td><td>90</td></tr>
+      <tr><td>Каре (4 одинаковых)</td><td>160</td><td>170</td></tr>
+      <tr><td>5 последовательных чисел</td><td>50</td><td>60</td></tr>
+      <tr><td>Три ×1 и два ×13</td><td>100</td><td>110</td></tr>
+      <tr><td>1, 10, 11, 12, 13 (любой порядок)</td><td>150</td><td>160</td></tr>
+      <tr><td>4 единицы</td><td>200</td><td>210</td></tr>
+    </tbody>
+  </table>
+  <div class="rules-note">
+    Считаются все 12 линий: 5 строк + 5 столбцов + 2 диагонали.<br>
+    Линия засчитывается только когда все 5 клеток заполнены.<br>
+    В каждой линии берётся наивысшая комбинация.<br>
+    Синие клетки — участвуют в уже засчитанных комбинациях.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ENCODE/DECODE
+function seededRand(seed) {
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function buildShuffledPool(seed) {
+  const pool = [];
+  for (let n = 1; n <= 13; n++) for (let i = 0; i < 4; i++) pool.push(n);
+  const rand = seededRand(seed);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+function encodeCode(seed) { return seed.toString(36).toUpperCase().padStart(6,'0'); }
+function decodeCode(code) {
+  const n = parseInt(code.trim(), 36);
+  return (isNaN(n)||n<0||n>0xFFFFFF) ? null : n;
+}
+function generateSeed() { return Math.floor(Math.random()*0xFFFFFF); }
+
+// SCORING
+function scoreLine(vals, isDiag, lineName) {
+  const filled = vals.filter(v => v !== null);
+  if (filled.length < 5) return { points:0, label:'' };
+  const freq = {};
+  for (const v of filled) freq[v] = (freq[v]||0)+1;
+  const counts = Object.values(freq).sort((a,b)=>b-a);
+  const D = isDiag ? 10 : 0;
+  const loc = isDiag ? 'диаг.' : lineName;
+
+  // helper: get numbers that appear N times
+  const numsWith = n => Object.entries(freq).filter(([,c])=>c>=n).map(([v])=>v).join(',');
+
+  if (freq[1] >= 4)                               return { points:200+D, label:'4× единицы ['+loc+']' };
+  if (counts[0] >= 4)                             return { points:160+D, label:'Каре ['+numsWith(4)+'] '+loc };
+  if (counts[0]===3 && counts[1]===2)             return { points:80+D,  label:'Фулл-хаус ['+numsWith(2)+'] '+loc };
+  if ((freq[1]||0)>=3 && (freq[13]||0)>=2)        return { points:100+D, label:'3×1 и 2×13 ['+loc+']' };
+  const has = v => filled.includes(v);
+  if (has(1)&&has(10)&&has(11)&&has(12)&&has(13)) return { points:150+D, label:'1,10,11,12,13 ['+loc+']' };
+  if (counts[0]===3)                              return { points:40+D,  label:'Тройка ['+numsWith(3)+'] '+loc };
+  const uniq = [...new Set(filled)].sort((a,b)=>a-b);
+  if (uniq.length===5 && uniq[4]-uniq[0]===4)    return { points:50+D,  label:'5 подряд ['+uniq.join('-')+'] '+loc };
+  const pairNums = Object.entries(freq).filter(([,c])=>c>=2).map(([v])=>v);
+  if (pairNums.length >= 2)                       return { points:20+D,  label:'2 пары ['+pairNums.join(',')+'] '+loc };
+  if (pairNums.length === 1)                      return { points:10+D,  label:'Пара ['+pairNums[0]+'] '+loc };
+  return { points:0, label:'' };
+}
+function getLines() {
+  const lines = [];
+  for (let r=0;r<5;r++) lines.push({cells:[0,1,2,3,4].map(c=>r*5+c), diag:false, name:'стр.'+(r+1)});
+  for (let c=0;c<5;c++) lines.push({cells:[0,1,2,3,4].map(r=>r*5+c), diag:false, name:'стлб.'+(c+1)});
+  lines.push({cells:[0,6,12,18,24], diag:true, name:'диаг.↘'});
+  lines.push({cells:[4,8,12,16,20], diag:true, name:'диаг.↙'});
+  return lines;
+}
+function calcScore(gd) {
+  let total=0; const details=[]; const scoredCells=new Set();
+  for (const line of getLines()) {
+    const vals = line.cells.map(i=>gd[i]!==null?gd[i].value:null);
+    const {points,label} = scoreLine(vals, line.diag, line.name);
+    if (points>0) { total+=points; details.push({label, points, key:line.name}); line.cells.forEach(i=>scoredCells.add(i)); }
+  }
+  return {total,details,scoredCells};
+}
+
+// STATE
+let pool=[], drawIndex=0, gridData=new Array(25).fill(null);
+let pending=null, curCode='', totalScore=0;
+const MAX=25;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showRules() { document.getElementById('overlay').classList.add('show'); }
+function hideRules() { document.getElementById('overlay').classList.remove('show'); }
+
+function createGame() {
+  const seed=generateSeed(); curCode=encodeCode(seed);
+  document.getElementById('displayCode').textContent=curCode;
+  showScreen('screenCreated');
+}
+function copyCode() {
+  navigator.clipboard.writeText(curCode).catch(()=>{});
+  const el=document.getElementById('displayCode');
+  if (el) { const orig=el.textContent; el.textContent='Скопировано!'; setTimeout(()=>el.textContent=orig,1200); }
+  const gcd=document.getElementById('gameCodeDisplay');
+  if (gcd) { const orig=gcd.innerHTML; gcd.innerHTML='<span class="gc-label">скопировано</span>✓'; setTimeout(()=>gcd.innerHTML=orig,1200); }
+}
+function startAsHost() { initGame(curCode); }
+function joinGame() {
+  const inp=document.getElementById('joinCodeInput'), err=document.getElementById('joinError');
+  const code=inp.value.trim().toUpperCase();
+  inp.classList.remove('error'); err.textContent='';
+  if (!code) { inp.classList.add('error'); err.textContent='Введите код игры'; return; }
+  if (decodeCode(code)===null) { inp.classList.add('error'); err.textContent='Неверный код'; return; }
+  curCode=code; initGame(code);
+}
+
+function initGame(code) {
+  pool=buildShuffledPool(decodeCode(code));
+  drawIndex=0; gridData=new Array(25).fill(null); pending=null; totalScore=0;
+  document.getElementById('sShown').textContent=0;
+  document.getElementById('sLeft').textContent=MAX;
+  document.getElementById('sScore').textContent=0;
+  document.getElementById('pFill').style.width='0%';
+  document.getElementById('pTxt').textContent='0 / '+MAX;
+  document.getElementById('gameCodeDisplay').innerHTML='<span class="gc-label">код игры</span>'+code;
+  document.getElementById('scoreLog').innerHTML='';
+  prevDetails=[];
+  document.getElementById('gridHint').textContent='Нажмите ▶ для первого числа';
+  const el=document.getElementById('curNum'); el.className='ph'; el.textContent='—';
+  document.getElementById('nextBtn').disabled=false;
+  document.getElementById('nextBtn').style.display='';
+  document.getElementById('nextBtn').textContent='▶ Начать';
+  document.getElementById('newBtn').style.display='none';
+  renderGrid(); showScreen('screenGame');
+}
+
+function renderGrid() {
+  const g=document.getElementById('grid'); g.innerHTML='';
+  const {scoredCells}=calcScore(gridData);
+  for (let i=0;i<25;i++) {
+    const c=document.createElement('div'); c.className='cell';
+    const d=gridData[i];
+    if (d===null) {
+      if (pending!==null) { c.onclick=()=>placeNumber(i); }
+    } else {
+      c.textContent=d.value;
+      c.classList.add(scoredCells.has(i)?'scored':'filled');
+    }
+    g.appendChild(c);
+  }
+}
+
+function nextNumber() {
+  if (drawIndex>=MAX) return;
+  if (pending!==null) return;
+  // Hide the manual button after first use — draws are now automatic
+  document.getElementById('nextBtn').style.display='none';
+  const num=pool[drawIndex++];
+  const el=document.getElementById('curNum');
+  el.className=''; void el.offsetWidth; el.textContent=num; el.className='pop';
+  pending=num;
+  document.getElementById('gridHint').textContent='→ Куда поставить '+num+'?';
+  updateTopStats(); renderGrid();
+}
+
+let prevDetails = [];
+
+function placeNumber(idx) {
+  if (pending===null||gridData[idx]!==null) return;
+  gridData[idx]={value:pending}; pending=null;
+  const {total,details,scoredCells}=calcScore(gridData);
+  const gained=total-totalScore; totalScore=total;
+  document.getElementById('sScore').textContent=totalScore;
+
+  if (gained>0) {
+    const log=document.getElementById('scoreLog');
+    const prevKeys=prevDetails.map(d=>d.key+d.label);
+    const newEntries=details.filter(d=>!prevKeys.includes(d.key+d.label));
+    const toShow=newEntries.length>0?newEntries:details.filter(d=>!prevKeys.includes(d.key));
+    for (const d of (toShow.length>0?toShow:[{label:'Комбинация',points:gained}])) {
+      const entry=document.createElement('div');
+      entry.className='score-log-entry';
+      entry.innerHTML='<span class="sle-label">'+d.label+'</span><span class="sle-pts">+'+d.points+'</span>';
+      log.prepend(entry);
+    }
+    scorePopup(idx,'+'+gained);
+  }
+  prevDetails=[...details];
+  renderGrid();
+
+  // Auto-draw next number after a short delay
+  if (drawIndex < MAX) {
+    setTimeout(()=>nextNumber(), 320);
+  } else {
+    document.getElementById('gridHint').textContent='Игра окончена · '+totalScore+' очков';
+    document.getElementById('nextBtn').style.display='none';
+    document.getElementById('newBtn').style.display='';
+  }
+}
+
+function scorePopup(cellIdx, text) {
+  const cells=document.getElementById('grid').querySelectorAll('.cell');
+  if (!cells[cellIdx]) return;
+  const rect=cells[cellIdx].getBoundingClientRect();
+  const el=document.createElement('div'); el.className='score-pop'; el.textContent=text;
+  el.style.left=(rect.left+rect.width/2-16)+'px';
+  el.style.top=(rect.top-2)+'px';
+  document.body.appendChild(el); setTimeout(()=>el.remove(),950);
+}
+
+function updateTopStats() {
+  document.getElementById('sShown').textContent=drawIndex;
+  document.getElementById('sLeft').textContent=MAX-drawIndex;
+  document.getElementById('pFill').style.width=(drawIndex/MAX*100)+'%';
+  document.getElementById('pTxt').textContent=drawIndex+' / '+MAX;
+}
+
+function goHome() { showScreen('screenHome'); }
+
+let toastTimer;
+function showToast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+document.addEventListener('keydown',e=>{
+  if (document.getElementById('screenGame').classList.contains('active')) {
+    if (e.key==='Escape') hideRules();
+  }
+});
+</script>
+</body>
+</html>
